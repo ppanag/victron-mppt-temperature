@@ -1,0 +1,365 @@
+[
+    {
+        "id": "8d72b52d93faa57b",
+        "type": "join",
+        "z": "1ab43e774fc4bfff",
+        "name": "",
+        "mode": "custom",
+        "build": "object",
+        "property": "payload",
+        "propertyType": "msg",
+        "key": "topic",
+        "joiner": "\\n",
+        "joinerType": "str",
+        "accumulate": false,
+        "timeout": "5",
+        "count": "",
+        "reduceRight": false,
+        "reduceExp": "",
+        "reduceInit": "",
+        "reduceInitType": "",
+        "reduceFixup": "",
+        "x": 730,
+        "y": 2540,
+        "wires": [
+            [
+                "db1bf4e6f05e59a0"
+            ]
+        ]
+    },
+    {
+        "id": "db1bf4e6f05e59a0",
+        "type": "function",
+        "z": "1ab43e774fc4bfff",
+        "name": "temp relay control",
+        "func": "// parameters:\nconst T = 40;\nconst hyst = 2;\nconst alarm_T = 62;  // shutdown MPPT\n\n// Extract values from the payload object\nconst values = Object.values(msg.payload);\n\n// Calculate the average of the first two values\nmsg.avg = (values[0] + values[1]) / 2;\n// Calculate max value\nconst max = Math.max(...values);\nmsg.max = max;\n//const avg = msg.avg;\nvar val = max; // max is better than avg, use max.\n\n// Get previous state (default to 0 if first run)\nvar prevRelay = flow.get(\"relayState\") ?? 0;\n\n// Hysteresis logic\nlet newRelay;\nif (val > T+hyst) {\n    newRelay = 1;\n} else if (val < T-hyst) {\n    newRelay = 0;\n} else {\n    newRelay = prevRelay;  // Maintain previous state\n}\n\n// Detect state change\nconst stateChanged = newRelay !== prevRelay;\n\n// Store new state and add outputs\nflow.set(\"relayState\", newRelay);\nmsg.relay = newRelay;\n//msg.change = stateChanged ? 1 : 0;  // 1 = change occurred, 0 = no change\nmsg.change = stateChanged;\nmsg.temps = msg.payload;\nmsg.payload = newRelay;\nmsg.topic = \"temp_control\"\nmsg.alarm = (val > alarm_T);\n\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 910,
+        "y": 2540,
+        "wires": [
+            [
+                "52e00a8911494ae3",
+                "bb06806baacca0c0",
+                "17dd7b392bfea174",
+                "811ba88a8e44036e",
+                "18efe5af428f23cd"
+            ]
+        ]
+    },
+    {
+        "id": "52e00a8911494ae3",
+        "type": "switch",
+        "z": "1ab43e774fc4bfff",
+        "name": "if change --> 2",
+        "property": "payload",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "eq",
+                "v": "",
+                "vt": "prev"
+            },
+            {
+                "t": "else"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 2,
+        "x": 660,
+        "y": 2620,
+        "wires": [
+            [],
+            [
+                "539e2c6d6d4b7552",
+                "81899b0ef557a998"
+            ]
+        ]
+    },
+    {
+        "id": "539e2c6d6d4b7552",
+        "type": "victron-output-relay",
+        "z": "1ab43e774fc4bfff",
+        "service": "com.victronenergy.system/0",
+        "path": "/Relay/1/State",
+        "serviceObj": {
+            "service": "com.victronenergy.system/0",
+            "name": "Venus device"
+        },
+        "pathObj": {
+            "path": "/Relay/1/State",
+            "type": "enum",
+            "name": "Venus relay 2 state",
+            "enum": {
+                "0": "Open",
+                "1": "Closed"
+            },
+            "writable": true
+        },
+        "initial": "1",
+        "name": "relay2",
+        "onlyChanges": false,
+        "x": 850,
+        "y": 2620,
+        "wires": []
+    },
+    {
+        "id": "81899b0ef557a998",
+        "type": "function",
+        "z": "1ab43e774fc4bfff",
+        "name": "arduino format",
+        "func": "var output=\"\";\nif (msg.payload==1){\n    output=\"FAN 1 150-FAN 2 150-\";\n}\nelse {  //0\n    output=\"FAN 1 000-FAN 2 000-\";\n}\n\n\nmsg.payload=output;\nreturn msg;",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 340,
+        "y": 2800,
+        "wires": [
+            [
+                "ef9b72015bdd6fb4"
+            ]
+        ]
+    },
+    {
+        "id": "ef9b72015bdd6fb4",
+        "type": "serial out",
+        "z": "1ab43e774fc4bfff",
+        "name": "Arduino in",
+        "serial": "c00cea6f199bb2cf",
+        "x": 520,
+        "y": 2800,
+        "wires": []
+    },
+    {
+        "id": "bb06806baacca0c0",
+        "type": "range",
+        "z": "1ab43e774fc4bfff",
+        "minin": "0",
+        "maxin": "1",
+        "minout": "0",
+        "maxout": "40",
+        "action": "scale",
+        "round": true,
+        "property": "payload",
+        "name": "",
+        "x": 970,
+        "y": 2480,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "17dd7b392bfea174",
+        "type": "debug",
+        "z": "1ab43e774fc4bfff",
+        "name": "debug 17",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "full",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 960,
+        "y": 2760,
+        "wires": []
+    },
+    {
+        "id": "811ba88a8e44036e",
+        "type": "debug",
+        "z": "1ab43e774fc4bfff",
+        "name": "debug 18",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "temps",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 960,
+        "y": 2800,
+        "wires": []
+    },
+    {
+        "id": "18efe5af428f23cd",
+        "type": "switch",
+        "z": "1ab43e774fc4bfff",
+        "name": "alarm?",
+        "property": "alarm",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "true"
+            },
+            {
+                "t": "false"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 2,
+        "x": 590,
+        "y": 2940,
+        "wires": [
+            [
+                "eb9b7041510f0739"
+            ],
+            []
+        ]
+    },
+    {
+        "id": "eb9b7041510f0739",
+        "type": "change",
+        "z": "1ab43e774fc4bfff",
+        "name": "",
+        "rules": [
+            {
+                "t": "set",
+                "p": "payload",
+                "pt": "msg",
+                "to": "4",
+                "tot": "num"
+            },
+            {
+                "t": "set",
+                "p": "topic",
+                "pt": "msg",
+                "to": "MPPT SHUTDOWN!  (High temps)",
+                "tot": "str"
+            },
+            {
+                "t": "set",
+                "p": "from",
+                "pt": "msg",
+                "to": "pan solar",
+                "tot": "str"
+            }
+        ],
+        "action": "",
+        "property": "",
+        "from": "",
+        "to": "",
+        "reg": false,
+        "x": 760,
+        "y": 2940,
+        "wires": [
+            [
+                "abe352f3d787a64b",
+                "bb7dfcd633d63c6d",
+                "f3ec8bb641475aea",
+                "948c5f162d2b2e43"
+            ]
+        ]
+    },
+    {
+        "id": "abe352f3d787a64b",
+        "type": "victron-output-solarcharger",
+        "z": "1ab43e774fc4bfff",
+        "service": "com.victronenergy.solarcharger/289",
+        "path": "/Mode",
+        "serviceObj": {
+            "service": "com.victronenergy.solarcharger/289",
+            "name": "2___X4"
+        },
+        "pathObj": {
+            "path": "/Mode",
+            "type": "enum",
+            "name": "Charger on/off",
+            "enum": {
+                "1": "On",
+                "4": "Off"
+            },
+            "writable": true
+        },
+        "initial": "",
+        "name": "X4-OFF",
+        "onlyChanges": false,
+        "x": 960,
+        "y": 2900,
+        "wires": []
+    },
+    {
+        "id": "bb7dfcd633d63c6d",
+        "type": "victron-output-solarcharger",
+        "z": "1ab43e774fc4bfff",
+        "service": "com.victronenergy.solarcharger/290",
+        "path": "/Mode",
+        "serviceObj": {
+            "service": "com.victronenergy.solarcharger/290",
+            "name": "1___UN"
+        },
+        "pathObj": {
+            "path": "/Mode",
+            "type": "enum",
+            "name": "Charger on/off",
+            "enum": {
+                "1": "On",
+                "4": "Off"
+            },
+            "writable": true
+        },
+        "initial": "",
+        "name": "UN-OFF",
+        "onlyChanges": false,
+        "x": 960,
+        "y": 2960,
+        "wires": []
+    },
+    {
+        "id": "f3ec8bb641475aea",
+        "type": "link out",
+        "z": "1ab43e774fc4bfff",
+        "name": "to email node",
+        "mode": "link",
+        "links": [],
+        "x": 935,
+        "y": 3040,
+        "wires": []
+    },
+    {
+        "id": "948c5f162d2b2e43",
+        "type": "debug",
+        "z": "1ab43e774fc4bfff",
+        "name": "debug 20",
+        "active": true,
+        "tosidebar": true,
+        "console": false,
+        "tostatus": false,
+        "complete": "false",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 980,
+        "y": 3100,
+        "wires": []
+    },
+    {
+        "id": "c00cea6f199bb2cf",
+        "type": "serial-port",
+        "name": "arduino",
+        "serialport": "/dev/arduino",
+        "serialbaud": "9600",
+        "databits": "8",
+        "parity": "none",
+        "stopbits": "1",
+        "waitfor": "",
+        "dtr": "none",
+        "rts": "none",
+        "cts": "none",
+        "dsr": "none",
+        "newline": "\\n",
+        "bin": "false",
+        "out": "char",
+        "addchar": "",
+        "responsetimeout": "1000"
+    }
+]
